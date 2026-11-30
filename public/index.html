@@ -17,6 +17,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- Cloudflare Turnstile (uncomment and set sitekey after creating a widget) -->
+  <!-- <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script> -->
 </head>
 <body>
   <header class="header">
@@ -105,6 +107,10 @@
       <div class="story-form-wrapper">
         <form id="story-form" class="story-form" action="/api/submit" method="POST" enctype="multipart/form-data">
           <input type="hidden" name="form_type" value="story">
+          <!-- Honeypot: leave empty -->
+          <div style="position:absolute;left:-9999px;" aria-hidden="true">
+            <label>Leave this empty<input type="text" name="website" tabindex="-1" autocomplete="off"></label>
+          </div>
           <div class="form-row">
             <label for="name">Name (optional)</label>
             <input type="text" id="name" name="name" placeholder="Your name">
@@ -127,6 +133,8 @@
               <span>I’m okay with you sharing this story (anonymously if I prefer) on the site or social media.</span>
             </label>
           </div>
+          <!-- Turnstile widget (uncomment after adding sitekey) -->
+          <!-- <div class="cf-turnstile" data-sitekey="YOUR_SITE_KEY"></div> -->
           <button type="submit" class="btn btn-primary">Submit story</button>
           <p class="form-note">Stories are reviewed before appearing.</p>
           <p id="story-success" class="form-success" style="display:none; color: #0a6ebd; font-weight: 600; margin-top: 1rem;">Thanks! Your story has been received.</p>
@@ -210,6 +218,10 @@
       <div class="story-form-wrapper">
         <form class="story-form" action="/api/submit" method="POST">
           <input type="hidden" name="form_type" value="contact">
+          <!-- Honeypot: leave empty -->
+          <div style="position:absolute;left:-9999px;" aria-hidden="true">
+            <label>Leave this empty<input type="text" name="website" tabindex="-1" autocomplete="off"></label>
+          </div>
           <div class="form-row">
             <label for="contact-name">Name (optional)</label>
             <input type="text" id="contact-name" name="name" placeholder="Your name">
@@ -222,6 +234,8 @@
             <label for="contact-message">Message *</label>
             <textarea id="contact-message" name="message" rows="5" required placeholder="Your message..."></textarea>
           </div>
+          <!-- Turnstile widget (uncomment after adding sitekey) -->
+          <!-- <div class="cf-turnstile" data-sitekey="YOUR_SITE_KEY"></div> -->
           <button type="submit" class="btn btn-primary">Send message</button>
           <p id="contact-success" class="form-success" style="display:none; color: #0a6ebd; font-weight: 600; margin-top: 1rem;">Thanks! Your message has been sent.</p>
         </form>
