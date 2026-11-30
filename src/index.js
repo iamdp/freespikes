@@ -1,7 +1,7 @@
 /**
  * Free Spikes Worker
  * - Serves static assets from public/
- * - Handles POST /api/submit (stories + contact)
+ * - Handles POST /api/submit (stories + contact) with honeypot + optional Turnstile
  * - Handles /admin with signed-cookie auth + failed-login delay
  */
 export default {
@@ -24,8 +24,28 @@ export default {
 async function handleSubmit(request, env) {
   try {
     const formData = await request.formData();
-    const formType = formData.get('form_type') || 'story';
 
+    // Honeypot: bots often fill hidden fields
+    const honeypot = formData.get('website') || '';
+    if (honeypot.trim()) {
+      // Silently accept so bots don't learn, but don't store
+      return json({ ok: true, id: 0 });
+    }
+
+    // Optional Turnstile verification (if secret is configured)
+    if (env.TURNSTILE_SECRET) {
+      const token = formData.get('cf-turnstile-response');
+      if (!token) {
+        return json({ error: 'Please complete the verification.' }, 400);
+      }
+      const ip = request.headers.get('CF-Connecting-IP') || '';
+      const ok = await verifyTurnstile(token, ip, env.TURNSTILE_SECRET);
+      if (!ok) {
+        return json({ error: 'Verification failed. Please try again.' }, 400);
+      }
+    }
+
+    const formType = formData.get('form_type') || 'story';
     const name = formData.get('name') || '';
     const email = formData.get('email') || '';
     const trail = formData.get('trail') || '';
@@ -35,6 +55,15 @@ async function handleSubmit(request, env) {
 
     if (!content.trim()) {
       return json({ error: 'Content is required' }, 400);
+    }
+
+    // Basic spam filter: reject very short or link-heavy messages
+    if (content.length < 10) {
+      return json({ error: 'Please write a bit more.' }, 400);
+    }
+    const linkCount = (content.match(/https?:\/\//gi) || []).length;
+    if (linkCount > 2) {
+      return json({ error: 'Too many links.' }, 400);
     }
 
     let photoKey = null;
@@ -85,6 +114,24 @@ async function handleSubmit(request, env) {
   }
 }
 
+async function verifyTurnstile(token, ip, secret) {
+  try {
+    const body = new FormData();
+    body.append('secret', secret);
+    body.append('response', token);
+    if (ip) body.append('remoteip', ip);
+    const res = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+      method: 'POST',
+      body,
+    });
+    const data = await res.json();
+    return data.success === true;
+  } catch (e) {
+    console.error('Turnstile verify error:', e);
+    return false;
+  }
+}
+
 // ----- Admin auth (HMAC-signed cookie + delay) -----
 const COOKIE_NAME = 'admin_auth';
 const COOKIE_MAX_AGE = 86400; // 24h
@@ -109,7 +156,6 @@ async function handleAdmin(request, env) {
         },
       });
     } else {
-      // Short delay to slow brute-force
       await new Promise(r => setTimeout(r, FAILED_DELAY_MS));
       return loginForm(true);
     }
@@ -196,7 +242,6 @@ async function verifyToken(token, secret) {
   if (isNaN(exp) || exp < Math.floor(Date.now() / 1000)) return false;
   const payload = `${parts[0]}.${parts[1]}`;
   const expected = await hmac(secret, payload);
-  // Constant-time compare
   if (expected.length !== parts[2].length) return false;
   let diff = 0;
   for (let i = 0; i < expected.length; i++) {
